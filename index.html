@@ -152,7 +152,10 @@ const KINDS={
   const floe=()=>{const panel=$("div","panel zone lake"),ice=$("div","floe");ice.innerHTML=`<svg viewBox="6 82 188 68" preserveAspectRatio="none" aria-hidden="true"><use href="#scholle" width="200" height="200"/></svg>`;const on=$("div","full");ice.append(on);panel.append(ice);stage.append(panel);return[panel,on]};
   const [p1,a]=floe(),[p2,z]=floe();
   const move=b=>{const from=b.parentNode,to=from===a?z:a;
-   to.append(b);pop(b);tell(`${from===a?"Oben":"Unten"} weniger: ${from.children.length?pin(from.children.length):"keiner mehr"}. ${to===a?"Oben":"Unten"} mehr: ${pin(to.children.length)}.`)};
+   to.append(b);pop(b);
+   const o=a.children.length,u=z.children.length;
+   const line=(wo,k,other)=>k===0?`${wo} ist keiner.`:`${wo} ${k===1?"ist":"sind"} ${o===u?"gleich viele":k>other?"mehr":"weniger"}: ${pin(k)}.`;
+   tell(`${line("Oben",o,u)} ${line("Unten",u,o)}`)};
   s.reset=()=>{a.replaceChildren();z.replaceChildren();
    for(let i=0;i<3;i++){const b=thing("pingu","min(20vw,11vh)");
     movable(b,(x,y)=>{const goal=b.parentNode===a?p2:p1;return over(goal,x,y)&&goal},()=>move(b));a.append(b)}};
