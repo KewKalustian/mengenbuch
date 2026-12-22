@@ -53,6 +53,9 @@ nav button{color:#4f7358}
 .bite{position:fixed;z-index:9;pointer-events:none}.bite svg{width:100%;height:100%}
 .mampf{position:fixed;z-index:10;pointer-events:none;background:#faf8f1;border-radius:50% 50% 50% 8px;padding:8px 16px;font-size:24px;font-weight:700;color:#34503d;box-shadow:0 3px 10px #3a2a1a40}
 .floe.small{--p:min(19vw,9vh);height:calc(var(--p)*1.8)}
+.lake.wiese{background:linear-gradient(#e4eed2,#b9cf9a)}
+.tower{display:flex;justify-content:center;align-items:flex-end}.pile{display:flex;flex-direction:column-reverse;align-items:center;transform-origin:bottom;padding-bottom:4px}
+.pile .item{flex:none;margin-top:calc(var(--s)*-.25);margin-bottom:calc(var(--s)*-.23)}
 </style>
 </head>
 <body>
@@ -89,7 +92,7 @@ const PAGES=[
  {h:"1 Argentinosaurus",bg:"#d8d3a8",sc:"meadow",g:[["dino",1]]},
  {h:"1 Chamäleon",bg:"#cfe0c8",sc:"meadow",g:[["cham",1]]},
  {h:"Füttere den Dino",bg:"#cfe0c8",sc:"meadow",kind:"feed"},
- {h:"Welche Farbe?",bg:"#cfe0c8",sc:"meadow",kind:"color"},
+ {h:"Der Schildkrötenturm",bg:"#cfe0c8",sc:"meadow",kind:"tower"},
  {h:"1 Blume: nur anschauen",bg:"#cfe0c8",sc:"meadow",g:[["blume",1]]},
  {h:"2 Autos",bg:"#c9cfe2",sc:"meadow",g:[["auto",2]]},
  {h:"3 Pinguine",bg:"#bcd9e6",sc:"sea",g:[["pingu",3]]},
@@ -98,7 +101,9 @@ const PAGES=[
  {h:"Gib mir einen Pinguin",bg:"#c5dbe8",sc:"sea",kind:"give",n:1},
  {h:"Gib mir zwei Pinguine",bg:"#b9d3e6",sc:"sea",kind:"give",n:2},
  {h:"Mehr oder weniger?",bg:"#d6d2ea",sc:"sea",kind:"change"},
- {h:"Wer gehört wohin?",bg:"#c5dbe8",sc:"sea",kind:"sort"},
+ {h:"Zwei Robben pro Pinguin",bg:"#c5dbe8",sc:"sea",kind:"ratio",land:"scholle",sides:[["pingu",1,"robbe",2],["pingu",1,"robbe",2]]},
+ {h:"Drei für einen",bg:"#c5dbe8",sc:"sea",kind:"ratio",land:"meer",sides:[["wal",1,"robbe",3],["robbe",1,"wal",3]]},
+ {h:"Zwei Dinos, drei Chamäleons",bg:"#dfe9cf",kind:"ratio",land:"wiese",sides:[["dino",2,"cham",3],["dino",2,"cham",3]]},
  {h:"Zwei ist immer zwei",bg:"#ecd6c4",sc:"meadow",kind:"same"},
  {h:"Viel und wenig",bg:"#d9c6cf",sc:"meadow",g:[["nuckel",8,"viel"],["nuckel",1,"wenig"]]},
  {h:"Wenig und viel",bg:"#bccbd8",sc:"meadow",g:[["kroete",1,"wenig"],["kroete",7,"viel"]]},
@@ -195,25 +200,47 @@ const KINDS={
     b.addEventListener("pointerup",e=>{b.dataset.x=e.clientX;b.dataset.y=e.clientY},true);
     tray.append(b)}};
   s.reset()},
- color(p,s,stage,say,tell){
-  const view=$("div","panel zone"),row=$("div","row");view.style.flexDirection="column";view.style.flexWrap="nowrap";view.style.alignItems="center";view.style.justifyContent="center";
-  const cham=thing("cham","min(85vw,42vh)",pop);view.append(cham,row);stage.append(view);
-  const paint=(f)=>{cham.firstElementChild.style.filter=f;pop(cham)};
-  [["grün","#5f9a5c","none"],["rot","#c4584a","hue-rotate(-115deg) saturate(1.5)"],["blau","#4a7fc0","hue-rotate(105deg) saturate(1.3)"],["gelb","#e8c43c","hue-rotate(-62deg) saturate(1.9) brightness(1.45)"]].forEach(([name,c,f])=>{
-   const d=$("button","dot");d.style.background=c;d.setAttribute("aria-label",name);d.onclick=()=>{paint(f);tell(`Jetzt ist es ${name}!`)};row.append(d)});
-  s.reset=()=>cham.firstElementChild.style.filter="none"},
- sort(p,s,stage,say,tell){
-  const water=$("div","panel zone lake"),wait=$("div","full");water.append(wait);stage.append(water);
-  const floe=id=>{const panel=$("div","panel zone lake"),ice=$("div","floe small");ice.innerHTML=`<svg viewBox="6 82 188 68" preserveAspectRatio="none" aria-hidden="true"><use href="#scholle" width="200" height="200"/></svg>`;const on=$("div","full");ice.append(on);panel.append(ice);stage.append(panel);return{id,panel,on}};
-  const homes=[floe("pingu"),floe("robbe")],size="min(19vw,9vh)";
-  s.reset=()=>{wait.replaceChildren();homes.forEach(h=>{h.panel.classList.remove("yes");h.on.replaceChildren(thing(h.id,size,pop))});
-   ["pingu","robbe","pingu"].forEach(id=>{const b=thing(id,size),home=homes.find(h=>h.id===id);
-    movable(b,(x,y)=>{const h=homes.find(h=>over(h.panel,x,y));return h&&h.panel},el=>{
+ tower(p,s,stage,say,tell){
+  const top=$("div","panel zone tower"),tray=$("div","panel zone"),pile=$("div","pile"),full=$("div","full");top.style.flex="2";top.append(pile);tray.append(full);stage.append(top,tray);
+  const NAME=["große","mittlere","kleine"],BIG=["min(62vw,27vh)","min(46vw,20vh)","min(32vw,14vh)"],SMALL=["min(32vw,15vh)","min(24vw,11vh)","min(17vw,8vh)"];
+  s.reset=()=>{pile.replaceChildren();full.replaceChildren();top.classList.remove("yes");
+   for(const i of [1,2,0]){const b=thing("kroete",SMALL[i]);
+    movable(b,(x,y)=>over(top,x,y)&&top,()=>{
+     if(b.parentNode===pile){pop(b);return}
+     const next=pile.children.length;
+     if(i!==next){pop(b);return tell(`Zuerst die ${NAME[next]} Schildkröte!`)}
+     b.style.setProperty("--s",BIG[i]);pile.append(b);pop(b);
+     if(next<2)return tell(next===0?"Die große Schildkröte ist unten.":"Die mittlere oben drauf.");
+     top.classList.add("yes");tell("Ein Turm! Unten groß, oben klein.");
+     if(!matchMedia("(prefers-reduced-motion: reduce)").matches)pile.animate([0,-4,4,-3,2,0].map(d=>({transform:`rotate(${d}deg)`})),{duration:1100,delay:300})});
+    full.append(b)}};
+  s.reset()},
+ ratio(p,s,stage,say,tell){
+  const Z=["","ein","zwei","drei","vier","fünf","sechs"],gross=w=>w.replace(/^./,c=>c.toUpperCase()),
+   // [ein…, Mehrzahl, für…, fehlt…, Größe]
+   T={pingu:["ein Pinguin","Pinguine","einen Pinguin","einer","min(19vw,9vh)"],wal:["ein Wal","Wale","einen Wal","einer","min(22vw,10vh)"],
+    robbe:["eine Robbe","Robben","eine Robbe","eine","min(18vw,9vh)"],dino:["ein Dino","Dinos","einen Dino","einer","min(19vw,10vh)"],cham:["ein Chamäleon","Chamäleons","ein Chamäleon","eins","min(15vw,8vh)"]},
+   num=(id,k)=>k===1?T[id][0]:`${Z[k]} ${T[id][1]}`,swapped=p.sides[0][0]!==p.sides[1][0],
+   lake=()=>$("div","panel zone lake"+(p.land==="wiese"?" wiese":""));
+  const water=lake(),wait=$("div","full");water.append(wait);stage.append(water);
+  const floes=p.sides.map(([big,n,small,m])=>{const panel=lake(),ice=$("div","floe small");if(p.land==="scholle")ice.innerHTML=`<svg viewBox="6 82 188 68" preserveAspectRatio="none" aria-hidden="true"><use href="#scholle" width="200" height="200"/></svg>`;
+   const on=$("div","full");ice.append(on);panel.append(ice);stage.append(panel);return{panel,on,big,n,small,m,got:()=>on.children.length-n}});
+  s.reset=()=>{wait.replaceChildren();floes.forEach(f=>{f.panel.classList.remove("yes");f.on.replaceChildren(...Array.from({length:f.n},()=>thing(f.big,T[f.big][4],pop)))});
+   const guests=floes.map(f=>Array(f.m).fill(f.small)),queue=[];
+   while(guests.some(g=>g.length))guests.forEach(g=>{if(g.length)queue.push(g.pop())});
+   queue.forEach(id=>{const b=thing(id,T[id][4]);
+    movable(b,(x,y)=>{const f=floes.find(f=>over(f.panel,x,y));return f&&f.panel},el=>{
      if(b.parentNode!==wait){pop(b);return}
-     if(el&&el!==home.panel)return tell(id==="pingu"?"Der Pinguin sucht die Pinguine.":"Die Robbe sucht die Robben.");
-     home.on.append(b);pop(b);
-     if(wait.children.length){const n=home.on.children.length;tell(id==="pingu"?pin(n).replace(/^./,c=>c.toUpperCase())+".":`${WORT[n]} Robben.`)}
-     else{homes[0].panel.classList.add("yes");tell("Drei Pinguine und zwei Robben. Pinguine sind mehr!")}});
+     const f=el?floes.find(f=>f.panel===el):floes.find(f=>f.small===id&&f.got()<f.m);
+     if(!f||f.small!==id||f.got()===f.m){const other=floes.find(f=>f.small===id&&f.got()<f.m);return other&&tell("Da ist schon alles richtig. Probier die andere!")}
+     f.on.append(b);pop(b);
+     const k=f.got(),rest=f.m-k,here=`${gross(num(f.big,f.n))}, ${num(f.small,k)}.`;
+     if(rest)return tell(`${here} Da ${rest===1?"fehlt noch "+T[f.small][3]:"fehlen noch "+Z[rest]}!`);
+     f.panel.classList.add("yes");
+     if(wait.children.length)return tell(here);
+     const [a,c]=floes;
+     tell(swapped?`Oben ${num(a.small,a.m)} für ${T[a.big][2]}. Unten ${num(c.small,c.m)} für ${T[c.big][2]}. Genau andersherum!`
+      :`${gross(num(a.big,2*a.n))}, ${num(a.small,2*a.m)}. Immer ${num(a.small,a.m)} für ${a.n===1?T[a.big][2]:num(a.big,a.n)}. ${T[a.small][1]} sind mehr!`)});
     wait.append(b)})};
   s.reset()},
  same(p,s,stage,say,tell){
@@ -227,7 +254,7 @@ const book=document.getElementById("book");
 const views=PAGES.map(p=>{
  const s=$("section","page");s.style.setProperty("--bg",p.bg);s.classList.add(p.sc);
  const ids=p.g?p.g.map(x=>x[0]):[];if(p.hero)ids.push(p.hero);
- const look=p.cover||p.all?"plain":p.kind==="give"||p.kind==="change"||p.kind==="sort"||ids.some(i=>i==="wal"||i==="pingu")?"sea":p.kind==="same"||ids.some(i=>["auto","dreirad","rad","brille","nuckel","blume"].includes(i))?"room":"jungle";s.classList.add(look);
+ const look=p.cover||p.all?"plain":p.kind==="give"||p.kind==="change"||(p.kind==="ratio"&&p.sc==="sea")||ids.some(i=>i==="wal"||i==="pingu")?"sea":p.kind==="same"||ids.some(i=>["auto","dreirad","rad","brille","nuckel","blume"].includes(i))?"room":"jungle";s.classList.add(look);
  const h=$("h1","",p.h);h.onclick=()=>speak(p.h);s.append(h);
  if(p.cover){const c=$("div","stage cover");["wal","kroete","dreirad","brille","nuckel","dino","auto","pingu","blume","cham","robbe"].forEach(id=>{const d=$("div");d.innerHTML=icon(id);d.onclick=()=>{pop(d);speak(N[id][0])};c.append(d)});s.append(c);book.append(s);return s}
  const stage=$("div","stage"),say=$("p","say");say.setAttribute("aria-live","polite");
